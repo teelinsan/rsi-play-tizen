@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, height=1080">
+  <title>RSI Play</title>
+  <link rel="stylesheet" href="dist/app.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="player-wrap">
+    <video id="rsi-player" class="video-js"></video>
+    <div id="player-overlay">
+      <div id="ov-state"></div>
+      <div id="ov-error"></div>
+      <div class="ov-bottom">
+        <div id="ov-title"></div>
+        <div id="ov-sub"></div>
+        <div class="ov-bar-line">
+          <span id="ov-time"></span>
+          <div class="ov-bar"><div id="ov-fill"></div></div>
+          <span id="ov-dur"></span>
+          <span id="ov-quality"></span>
+        </div>
+      </div>
+    </div>
+    <div id="ov-flash"></div>
+  </div>
+  <script src="dist/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "rsi-tv",
+  "version": "1.0.0",
+  "description": "RSI Play for Samsung Tizen TVs",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --target=chrome94 --outfile=app/dist/app.js --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.eot=dataurl --loader:.svg=dataurl --legal-comments=none",
+    "wgt": "npm run build && cd app && rm -f ../RSI-Play.wgt && zip -q -r -X ../RSI-Play.wgt config.xml index.html icon.png dist",
+    "serve": "cd app && python3 -m http.server 8765"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@srgssr/pillarbox-web": "^1.40.4",
+    "esbuild": "^0.24.2",
+    "video.js": "^8.21.0"
+  },
+  "private": true
+}

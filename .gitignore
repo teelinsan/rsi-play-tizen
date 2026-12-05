@@ -1,0 +1,4 @@
+node_modules/
+app/dist/
+*.wgt
+.DS_Store
