@@ -11,7 +11,7 @@ Some content is only available in Switzerland.
 
 ## What's in it
 
-- **Menu on top** (Cerca, Home, Programma TV, A–Z, then RSI's categories): moving the cursor along it changes the page, no OK needed. Categories are loaded in the background, so switching is instant. Back goes to the menu, then Home, then exits.
+- **Menu on top** (Cerca, Home, Programma TV, A–Z, then RSI's categories): every entry opens its page as soon as the cursor rests on it, no OK needed. Categories are loaded in the background, so switching is instant. Back goes to the menu, then Home, then exits.
 - **Home** laid out like rsi.ch/play: the editors' rows and highlights, "Continua a guardare", and LA 1 / LA 2 with what's on now.
 - **Categories** (Info, Sport, Film, Serie TV, Kids…) from RSI's own category pages, with portrait posters for shows.
 - **Programma TV**: LA 1 and LA 2 from a week back to a week ahead, with descriptions; past programmes can be watched again when RSI has the replay.
@@ -38,6 +38,6 @@ npm run wgt
 apps2samsung-cli install RSI-Play.wgt --tv <TV IP> --launch
 ```
 
-`npm run serve` serves `app/` on port 8765 for trying the interface in a browser (live channels need the TV's DRM and won't play in a normal desktop browser). `tools/get_icon.sh` downloads the official Play RSI icon from rsi.ch into `app/icon.png`.
+`npm run serve` serves `app/` on port 8765 for trying the interface in a browser (live channels need the TV's DRM and won't play in a normal desktop browser). `tools/get_icon.sh` downloads the official Play RSI icon from rsi.ch into `app/icon-playrsi.png`.
 
 Developer Mode must be on with this computer's IP as Host PC IP (Apps → Settings → `12345`).

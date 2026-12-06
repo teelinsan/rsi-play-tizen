@@ -211,7 +211,7 @@ export function mediaTile(m) {
 export function posterTile(s) {
   const el = $('div', 'tile tile-poster');
   const pic = $('div', 'tile-image');
-  if (s.posterImageUrl) pic.appendChild(img(s.posterImageUrl, 320));
+  if (s.posterImageUrl && !s.posterImageIsFallbackUrl) pic.appendChild(img(s.posterImageUrl, 320));
   else {
     pic.classList.add('no-poster');
     pic.appendChild(img(s.imageUrl, 480));

@@ -87,7 +87,7 @@ async function prefetchTopics(list) {
       rows.slice(0, 2).forEach(({ kind, items, section }) => {
         const hero = ['HeroStage', 'MediaElement'].includes(section.representation && section.representation.name);
         items.slice(0, hero ? 1 : 7).forEach(x => {
-          const url = kind === 'show' && x.posterImageUrl ? api.image(x.posterImageUrl, 320) : api.image(x.imageUrl, hero ? 1920 : 480);
+          const url = kind === 'show' && x.posterImageUrl && !x.posterImageIsFallbackUrl ? api.image(x.posterImageUrl, 320) : api.image(x.imageUrl, hero ? 1920 : 480);
           if (url) new Image().src = url;
         });
       });
@@ -98,24 +98,23 @@ async function prefetchTopics(list) {
 // ---------- home and categories ----------
 // One screen with the menu on top; the page below changes as the cursor moves along the menu.
 export function homeScreen() {
-  const s = new Screen({ cls: 'browse' });
+  const s = new Screen({ cls: 'browse', grid: true });
   const header = $('header', 'brand');
   const logo = header.appendChild(new Image());
   logo.className = 'brand-icon';
-  logo.src = 'icon.png';
+  logo.src = 'icon-playrsi.png';
   s.content.appendChild(header);
 
   const nav = s.addRow(null, { kind: 'nav' });
   const body = s.content.appendChild($('div', 'page-body'));
-  s.addItem(nav, pill('🔍  Cerca'), () => push(searchScreen()));
 
-  let page = null;        // 'home' or a topic URN
+  let page = null;        // 'search', 'home', 'guide', 'az' or a topic URN
   let gen = 0;            // bumped on every page change; late answers for old pages are dropped
   let switchTimer = 0;
   const pills = new Map();
 
-  const addPagePill = (key, label, topic) => {
-    const p = s.addItem(nav, pill(label), () => {
+  const addPagePill = (key, label, topic, cls = '') => {
+    const p = s.addItem(nav, pill(label, cls), () => {
       // OK on a menu entry: show it now and go down into it
       clearTimeout(switchTimer);
       showPage(key, topic);
@@ -126,9 +125,10 @@ export function homeScreen() {
     pills.set(key, p);
     return p;
   };
+  addPagePill('search', '🔍  Cerca');
   addPagePill('home', 'Home');
-  s.addItem(nav, pill('Programma TV'), () => push(guideScreen()));
-  s.addItem(nav, pill('A–Z', 'nav-last-action'), () => push(azScreen()));
+  addPagePill('guide', 'Programma TV');
+  addPagePill('az', 'A–Z', null, 'nav-last-action');
   api.topics().then(list => {
     list.forEach(t => addPagePill(t.urn, t.title, t));
     if (s.rows[s.r] === nav) s.refocus();
@@ -137,9 +137,11 @@ export function homeScreen() {
   }).catch(() => {});
 
   // moving the cursor along the menu changes the page after a short pause
+  let pageFocus = null;   // the current page's own focus handler (TV guide info panel)
   s.onFocus = (el, row) => {
     clearTimeout(switchTimer);
-    if (row !== nav || !el._page || el._page === page) return;
+    if (row !== nav) { if (pageFocus) pageFocus(el, row); return; }
+    if (!el._page || el._page === page) return;
     switchTimer = setTimeout(() => { if (s.current() === el) showPage(el._page, el._topic); }, 180);
   };
 
@@ -177,16 +179,23 @@ export function homeScreen() {
     s.rows.slice(1).forEach(r => r.el.remove());
     s.rows.length = 1;
     body.textContent = '';
+    s.content.style.transform = '';
     s.el.classList.toggle('on-topic', key !== 'home');
+    s.el.dataset.page = key.startsWith('urn:') ? 'topic' : key;
+    pageFocus = null;
+    s.scrollY = key !== 'guide';   // the guide fits on one screen
 
-    if (key === 'home') {
+    if (PAGES[key]) {
+      const hooks = PAGES[key](s, body, alive) || {};
+      pageFocus = hooks.onFocus || null;
+    } else if (key === 'home') {
       renderContinue();
       asyncRow(s, 'In diretta', {}, api.livestreams, (row, list) => {
         list.forEach(m => {
           const el = s.addItem(row, liveTile(m), () => openPlayer(m));
           liveTiles.push({ el, id: api.channelIdOf(m.urn) });
         });
-        s.addItem(row, moreTile('Programma TV'), () => push(guideScreen()));
+        s.addItem(row, moreTile('Programma TV'), () => { showPage('guide'); s.focus(0, nav.items.indexOf(pills.get('guide'))); });
         refreshLive();
         return true;
       }, alive);
@@ -334,13 +343,13 @@ function dayLabel(offset, d) {
   return `${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`;
 }
 
-export function guideScreen() {
-  const s = new Screen({ cls: 'guide' });
-  s.scrollY = false;
-  s.content.appendChild($('h1', 'page-title', 'Programma TV'));
+// Pages shown under the menu. Each one adds its rows to the menu screen `s` (after `body`)
+// and may return { onFocus, scrollY }.
+const PAGES = { guide: renderGuide, az: renderAz, search: renderSearch };
 
+function renderGuide(s, body, alive) {
   // info about the focused programme
-  const panel = $('div', 'guide-panel');
+  const panel = body.appendChild($('div', 'guide-panel'));
   const pImg = panel.appendChild(img('', 960, 'guide-img'));
   const pText = panel.appendChild($('div', 'guide-text'));
   const pWhen = pText.appendChild($('div', 'guide-when'));
@@ -348,9 +357,8 @@ export function guideScreen() {
   const pLead = pText.appendChild($('div', 'guide-lead'));
   const pDesc = pText.appendChild($('div', 'guide-desc'));
   const pHint = pText.appendChild($('div', 'guide-hint'));
-  s.content.appendChild(panel);
 
-  const days = s.addRow(null, { kind: 'nav' });
+  const days = s.addRow(null, { kind: 'days' });
   let channelRows = [];
   let livestreams = [];
   api.livestreams().then(l => { livestreams = l; }).catch(() => {});
@@ -369,7 +377,6 @@ export function guideScreen() {
     pImg.style.visibility = '';
     pImg.src = api.image(p.imageUrl || (p.show && p.show.imageUrl), 960);
   };
-  s.onFocus = el => { if (el._p) showInfo(el._p, el._channel); };
 
   const play = (p, channelId) => {
     const now = Date.now();
@@ -400,7 +407,8 @@ export function guideScreen() {
     channelRows.forEach(r => s.removeRow(r));
     channelRows = [];
     let g;
-    try { g = await api.programGuide(api.dayString(date)); } catch (_) { pTitle.textContent = 'Guida TV non disponibile.'; return; }
+    try { g = await api.programGuide(api.dayString(date)); } catch (_) { if (alive()) pTitle.textContent = 'Guida TV non disponibile.'; return; }
+    if (!alive()) return;
     const now = Date.now();
     Object.keys(g).forEach(id => {
       const { channel, programmes } = g[id];
@@ -422,9 +430,15 @@ export function guideScreen() {
         s.addItem(row, card, () => play(p, id));
       });
       row.c = pickByTime(row)(null);
+      // show the rows already scrolled to the programme on air
+      const el = row.items[row.c];
+      if (el) { row.x = 0; s.scrollTo(row, el); }
       channelRows.push(row);
     });
-    if (channelRows.length) s.focus(s.rows.indexOf(channelRows[0]), channelRows[0].c);
+    const first = channelRows[0];
+    if (!first || !first.items.length) return;
+    if (s.r === 0) showInfo(first.items[first.c]._p, first.items[first.c]._channel);  // cursor still on the menu
+    else s.focus(s.rows.indexOf(first), first.c);
   };
 
   for (let off = -7; off <= 7; off++) {
@@ -437,59 +451,60 @@ export function guideScreen() {
     });
   }
   days.c = 7;
+  s.scrollTo(days, days.items[7]);
   load(0);
-  return s;
+  return { onFocus: el => { if (el._p) showInfo(el._p, el._channel); } };
 }
 
-// ---------- A–Z ----------
-export function azScreen() {
-  const s = new Screen({ grid: true });
-  s.content.appendChild($('h1', 'page-title', 'Programmi A–Z'));
-  const st = status(s, 'Caricamento…');
+function renderAz(s, body, alive) {
+  body.appendChild($('h2', 'browse-title', 'Programmi A–Z'));
+  const st = status(s, 'Caricamento…', body);
   api.allShows().then(list => {
+    if (!alive()) return;
     st.remove();
-    gridRows(s, list, posterTile, openShow, 7);
-    s.refocus();
-  }).catch(() => { st.textContent = 'Impossibile caricare i programmi.'; });
-  return s;
+    gridRows(s, list, posterTile, openShow, 6);
+  }).catch(() => { if (alive()) st.textContent = 'Impossibile caricare i programmi.'; });
 }
 
-// ---------- search ----------
 // A real <input>, so Samsung's on-screen keyboard (with its voice typing) opens on OK.
-export function searchScreen() {
-  const s = new Screen({ grid: true });
-  s.content.appendChild($('h1', 'page-title', 'Cerca'));
+function renderSearch(s, body, alive) {
+  body.appendChild($('h2', 'browse-title', 'Cerca'));
   const row = s.addRow(null, { kind: 'actions' });
   const box = $('input', 'search-input');
   box.type = 'search';
-  box.placeholder = 'Titolo, programma, argomento…';
+  box.placeholder = 'Titolo, programma, argomento…  (OK per scrivere o dettare)';
   const wrap = $('div', 'search-wrap');
   wrap.appendChild(box);
   s.addItem(row, wrap, () => box.focus());
 
   let lastQ = '';
   let st = null;
+  let results = [];
   const run = async () => {
     const q = box.value.trim();
     box.blur();
     if (!q || q === lastQ) return;
     lastQ = q;
-    s.rows.slice(1).forEach(r => s.removeRow(r));
+    results.forEach(r => s.removeRow(r));
+    results = [];
     if (st) st.remove();
     st = status(s, 'Ricerca…');
     try {
       const { media, shows } = await api.search(q);
+      if (!alive()) return;
       st.remove();
       st = null;
       if (!media.length && !shows.length) { st = status(s, `Nessun risultato per “${q}”.`); return; }
+      const before = s.rows.length;
       if (shows.length) {
         const sr = s.addRow('Programmi', { kind: 'posters' });
         shows.forEach(sh => s.addItem(sr, posterTile(sh), () => openShow(sh)));
       }
       gridRows(s, media, mediaTile, openMedia, 5, 'Video');
-      s.focus(1, 0);
+      results = s.rows.slice(before);
+      s.focus(before, 0);
     } catch (e) {
-      st.textContent = 'Ricerca non riuscita.';
+      if (st) st.textContent = 'Ricerca non riuscita.';
     }
   };
   box.addEventListener('keydown', e => {
@@ -497,6 +512,4 @@ export function searchScreen() {
     else if (e.keyCode === KEY.IME_CANCEL || e.keyCode === KEY.BACK || e.keyCode === KEY.ESC) { e.preventDefault(); e.stopPropagation(); box.blur(); }
   });
   box.addEventListener('change', run);
-  s.onShow = () => setTimeout(() => { if (!lastQ && topScreen() === s) box.focus(); }, 300);
-  return s;
 }

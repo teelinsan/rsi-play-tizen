@@ -204,3 +204,16 @@ html, body {
 .row-nav .pill.nav-last-action::after { content: ""; position: absolute; right: -20px; top: 12px; bottom: 12px; width: 2px; background: #555; }
 .browse .row-nav { margin-bottom: 26px; }
 .browse.on-topic .topic-head { margin-top: 0; }
+.browse-title { font-size: 44px; font-weight: 700; margin: 0 var(--pad) 18px; }
+.row-days { margin-bottom: 10px; }
+.row-days .row-track { gap: 8px; }
+.row-days .pill { font-size: 22px; padding: 8px 18px; }
+.row-days .pill.active { color: #fff; border-bottom-color: #fff; }
+.browse[data-page="guide"] .guide-panel { height: 290px; margin-bottom: 14px; }
+.browse[data-page="guide"] .guide-img { width: 480px; height: 270px; }
+.browse[data-page="guide"] .guide-title { font-size: 38px; }
+.browse[data-page="guide"] .guide-desc { -webkit-line-clamp: 3; }
+.browse[data-page="guide"] .row-guide { margin-bottom: 8px; }
+.browse[data-page="guide"] .g-card { height: 104px; padding: 12px 16px; }
+.browse[data-page="az"] .tile-poster, .browse[data-page="search"] .tile-poster { flex-basis: 264px; }
+.browse .row-actions .search-wrap { margin-top: 4px; }
