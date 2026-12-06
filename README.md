@@ -67,13 +67,13 @@ If your computer's IP changes later, update the Host PC IP the same way. Otherwi
 
 ### 2. Get the app
 
-**Download it:** take `RSI-Play.wgt` from the latest release on the [Releases page](https://github.com/teelinsan/rsi-tv-tizen/releases), then go to step 3. You don't need Node.js for this.
+**Download it:** take `RSI-Play.wgt` from the latest release on the [Releases page](https://github.com/teelinsan/rsi-play-tizen/releases), then go to step 3. You don't need Node.js for this.
 
 **Or build it yourself:**
 
 ```bash
-git clone https://github.com/teelinsan/rsi-tv-tizen.git
-cd rsi-tv-tizen
+git clone https://github.com/teelinsan/rsi-play-tizen.git
+cd rsi-play-tizen
 npm install
 npm run wgt
 ```
