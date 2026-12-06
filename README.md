@@ -51,7 +51,7 @@ The app isn't in Samsung's app store. You install it on your own TV from a compu
 You need:
 
 - a Samsung Tizen TV and a computer (macOS, Windows or Linux) on the **same network**;
-- [Node.js](https://nodejs.org) 18 or newer, to build the app;
+- [Node.js](https://nodejs.org) 18 or newer, only if you build the app yourself;
 - [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) (open source), to sign the app and send it to the TV. Use either its desktop app or its command-line tool, `apps2samsung-cli`, from the [releases page](https://github.com/Apps2Samsung/Apps2Samsung/releases);
 - a free Samsung account. Samsung requires apps to be signed for your TV, and Apps2Samsung asks you to sign in once to create that certificate.
 
@@ -65,7 +65,11 @@ You need:
 
 If your computer's IP changes later, update the Host PC IP the same way. Otherwise installing fails with an "IP mismatch" error.
 
-### 2. Build the app
+### 2. Get the app
+
+**Download it:** take `RSI-Play.wgt` from the latest release on the [Releases page](https://github.com/teelinsan/rsi-tv/releases), then go to step 3. You don't need Node.js for this.
+
+**Or build it yourself:**
 
 ```bash
 git clone https://github.com/teelinsan/rsi-tv.git
@@ -88,7 +92,7 @@ With the desktop app, choose the local file `RSI-Play.wgt` and your TV instead.
 
 The first time, a browser window asks you to sign in with your Samsung account to create the signing certificate. After that, installing takes a few seconds. The app then appears in the TV's Apps list as **RSI Play**.
 
-To **update**, pull the latest code and repeat steps 2 and 3: your "Continua a guardare" list and settings are kept. To **remove** it, uninstall it from the TV's Apps list, or run `apps2samsung-cli uninstall RsiTvApp01.RSIPlay --tv <TV IP>`.
+To **update**, download the newer release (or pull and rebuild) and repeat step 3: your "Continua a guardare" list and settings are kept. To **remove** it, uninstall it from the TV's Apps list, or run `apps2samsung-cli uninstall RsiTvApp01.RSIPlay --tv <TV IP>`.
 
 ### Troubleshooting
 
