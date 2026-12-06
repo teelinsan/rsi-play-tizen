@@ -38,6 +38,6 @@ npm run wgt
 apps2samsung-cli install RSI-Play.wgt --tv <TV IP> --launch
 ```
 
-`npm run serve` serves `app/` on port 8765 for trying the interface in a browser (live channels need the TV's DRM and won't play in a normal desktop browser). `tools/make_icon.py` redraws the icon (needs Pillow).
+`npm run serve` serves `app/` on port 8765 for trying the interface in a browser (live channels need the TV's DRM and won't play in a normal desktop browser). `tools/get_icon.sh` downloads the official Play RSI icon from rsi.ch into `app/icon.png`.
 
 Developer Mode must be on with this computer's IP as Host PC IP (Apps → Settings → `12345`).
