@@ -11,7 +11,7 @@ Some content is only available in Switzerland.
 
 ## What's in it
 
-- **Menu on top** with Home and RSI's categories: moving the cursor along it changes the page, no OK needed. Back goes to the menu, then Home, then exits.
+- **Menu on top** (Cerca, Home, Programma TV, A–Z, then RSI's categories): moving the cursor along it changes the page, no OK needed. Categories are loaded in the background, so switching is instant. Back goes to the menu, then Home, then exits.
 - **Home** laid out like rsi.ch/play: the editors' rows and highlights, "Continua a guardare", and LA 1 / LA 2 with what's on now.
 - **Categories** (Info, Sport, Film, Serie TV, Kids…) from RSI's own category pages, with portrait posters for shows.
 - **Programma TV**: LA 1 and LA 2 from a week back to a week ahead, with descriptions; past programmes can be watched again when RSI has the replay.

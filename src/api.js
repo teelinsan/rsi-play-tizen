@@ -35,10 +35,25 @@ export const topicPage = urn => cached('topic:' + urn, 3e5, () =>
 const SECTION_PATH = { MediaSection: 'mediaSection', MediaSectionWithShow: 'mediaSectionWithShow', ShowSection: 'showSection' };
 export const isSupportedSection = s => !!SECTION_PATH[s.sectionType];
 
-export async function sectionItems(section, pageSize = 30) {
+export const sectionItems = (section, pageSize = 30) => cached(`section:${section.id}:${pageSize}`, 3e5, async () => {
   const d = await get(`/rsi/section/${SECTION_PATH[section.sectionType]}/${section.id}`, { isPublished: true, pageSize });
   if (d.showList) return { kind: 'show', items: d.showList };
   return { kind: 'media', items: d.mediaList || [] };
+});
+
+// Page size used for each kind of row; the same values are used when prefetching.
+export const sectionPageSize = section => {
+  const name = section.representation && section.representation.name;
+  return name === 'HeroStage' || name === 'MediaElement' ? 8 : 24;
+};
+
+// Loads a category page and all its rows into the cache. Returns the rows' first items.
+export async function prefetchTopic(urn) {
+  const page = await topicPage(urn);
+  const sections = (page.sectionList || []).filter(isSupportedSection);
+  const results = await Promise.all(sections.map(sec =>
+    sectionItems(sec, sectionPageSize(sec)).then(r => ({ section: sec, ...r })).catch(() => null)));
+  return results.filter(Boolean);
 }
 
 // ---------- lists ----------

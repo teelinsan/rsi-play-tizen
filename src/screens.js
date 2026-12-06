@@ -53,7 +53,7 @@ function renderSections(screen, sections, alive) {
     if (rep.name === 'HeroStage' || rep.name === 'MediaElement') {
       const label = rep.name === 'MediaElement' ? title : null;
       lastElementTitle = label;
-      asyncRow(screen, null, { kind: 'hero' }, () => api.sectionItems(section, 8), (row, { items }) => {
+      asyncRow(screen, null, { kind: 'hero' }, () => api.sectionItems(section, api.sectionPageSize(section)), (row, { items }) => {
         items.forEach(m => screen.addItem(row, bannerTile(m, label), () => openMedia(m)));
         return true;
       }, alive);
@@ -61,7 +61,7 @@ function renderSections(screen, sections, alive) {
     }
     if (!title) title = lastElementTitle;
     lastElementTitle = null;
-    asyncRow(screen, title, { kind: 'tiles' }, () => api.sectionItems(section, 24), (row, { kind, items }) => {
+    asyncRow(screen, title, { kind: 'tiles' }, () => api.sectionItems(section, api.sectionPageSize(section)), (row, { kind, items }) => {
       if (kind === 'show') {
         row.el.classList.replace('row-tiles', 'row-posters');
         items.forEach(sh => screen.addItem(row, posterTile(sh), () => openShow(sh)));
@@ -78,6 +78,23 @@ function renderSections(screen, sections, alive) {
   });
 }
 
+// Background loading of the category pages, one at a time, plus the covers of their first
+// two rows (the browser keeps them, so they show at once when the page opens).
+async function prefetchTopics(list) {
+  for (const t of list) {
+    try {
+      const rows = await api.prefetchTopic(t.urn);
+      rows.slice(0, 2).forEach(({ kind, items, section }) => {
+        const hero = ['HeroStage', 'MediaElement'].includes(section.representation && section.representation.name);
+        items.slice(0, hero ? 1 : 7).forEach(x => {
+          const url = kind === 'show' && x.posterImageUrl ? api.image(x.posterImageUrl, 320) : api.image(x.imageUrl, hero ? 1920 : 480);
+          if (url) new Image().src = url;
+        });
+      });
+    } catch (_) { /* try again when the page is opened */ }
+  }
+}
+
 // ---------- home and categories ----------
 // One screen with the menu on top; the page below changes as the cursor moves along the menu.
 export function homeScreen() {
@@ -91,8 +108,6 @@ export function homeScreen() {
   const nav = s.addRow(null, { kind: 'nav' });
   const body = s.content.appendChild($('div', 'page-body'));
   s.addItem(nav, pill('🔍  Cerca'), () => push(searchScreen()));
-  s.addItem(nav, pill('Programma TV'), () => push(guideScreen()));
-  s.addItem(nav, pill('A–Z', 'nav-last-action'), () => push(azScreen()));
 
   let page = null;        // 'home' or a topic URN
   let gen = 0;            // bumped on every page change; late answers for old pages are dropped
@@ -112,16 +127,20 @@ export function homeScreen() {
     return p;
   };
   addPagePill('home', 'Home');
+  s.addItem(nav, pill('Programma TV'), () => push(guideScreen()));
+  s.addItem(nav, pill('A–Z', 'nav-last-action'), () => push(azScreen()));
   api.topics().then(list => {
     list.forEach(t => addPagePill(t.urn, t.title, t));
     if (s.rows[s.r] === nav) s.refocus();
+    // fetch every category (and its first covers) in the background, so switching is instant
+    setTimeout(() => prefetchTopics(list), 2500);
   }).catch(() => {});
 
   // moving the cursor along the menu changes the page after a short pause
   s.onFocus = (el, row) => {
     clearTimeout(switchTimer);
     if (row !== nav || !el._page || el._page === page) return;
-    switchTimer = setTimeout(() => { if (s.current() === el) showPage(el._page, el._topic); }, 350);
+    switchTimer = setTimeout(() => { if (s.current() === el) showPage(el._page, el._topic); }, 180);
   };
 
   // home extras: "Continua a guardare" (kept on the TV) and live channels
@@ -188,7 +207,7 @@ export function homeScreen() {
 
   showPage('home');
   s.r = 0;
-  nav.c = 3;   // start on "Home"
+  nav.c = 1;   // start on "Home"
 
   // Back: from the page to the menu, then to Home, then out of the app
   s.onBack = () => {
