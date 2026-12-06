@@ -3,13 +3,13 @@
   "version": "1.0.0",
   "description": "RSI Play for Samsung Tizen TVs",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --target=chrome94 --outfile=app/dist/app.js --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.eot=dataurl --loader:.svg=dataurl --legal-comments=none",
+    "build": "esbuild src/main.js --bundle --minify --target=chrome94 --outfile=app/dist/app.js --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.eot=dataurl --loader:.svg=dataurl --legal-comments=none --metafile=app/dist/meta.json && node tools/third-party-notices.mjs",
     "wgt": "npm run build && cd app && rm -f ../RSI-Play.wgt && zip -q -r -X ../RSI-Play.wgt config.xml index.html icon-playrsi.png dist",
     "serve": "cd app && python3 -m http.server 8765"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "commonjs",
   "dependencies": {
     "@srgssr/pillarbox-web": "^1.40.4",

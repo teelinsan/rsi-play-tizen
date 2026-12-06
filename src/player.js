@@ -204,9 +204,8 @@ function renderInfo() {
       : '▼ Guida TV   ◀ ▶ Cambia canale   ▲ Sottotitoli';
   } else {
     ov.channel.textContent = '';
-    const two = playing.show && playing.show !== playing.title;
-    ov.title.textContent = two ? playing.show : playing.title;
-    ov.sub.textContent = two ? playing.title : fmtDate(playing.date);
+    ov.title.textContent = playing.title;
+    ov.sub.textContent = [playing.show !== playing.title ? playing.show : '', fmtDate(playing.date)].filter(Boolean).join('  ·  ');
     ov.desc.textContent = playing.lead || '';
     ov.next.textContent = '';
     ov.hints.textContent = '◀ ▶ −10 s / +30 s   ▲ Sottotitoli';

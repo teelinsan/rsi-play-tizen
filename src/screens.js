@@ -313,12 +313,12 @@ export function detailScreen(m) {
     } else {
       s.addItem(actions, pill('▶  Guarda', 'primary'), () => openPlayer(m));
     }
-    if (m.show && m.show.urn) s.addItem(actions, pill('Tutti gli episodi'), () => openShow(m.show));
+    if (m.show && m.show.urn) s.addItem(actions, pill(`Vai a ${m.show.title || 'programma'}`), () => openShow(m.show));
   };
   renderActions();
 
   if (m.show && m.show.urn) {
-    asyncRow(s, 'Altri episodi', {}, () => api.showEpisodes(m.show.urn, 30), (row, { media }) => {
+    asyncRow(s, `Altro da ${m.show.title || 'questo programma'}`, {}, () => api.showEpisodes(m.show.urn, 30), (row, { media }) => {
       media.filter(x => x.urn !== m.urn).map(x => (x.show && x.show.urn ? x : { ...x, show: m.show })).forEach(x => s.addItem(row, mediaTile(x), () => {
         stack.pop().el.remove();
         push(detailScreen(x));
