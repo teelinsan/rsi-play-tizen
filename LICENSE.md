@@ -1,4 +1,4 @@
-Required Notice: Copyright (c) 2026 teelinsan (https://github.com/teelinsan/rsi-tv)
+Required Notice: Copyright (c) 2026 teelinsan (https://github.com/teelinsan/rsi-tv-tizen)
 
 This license covers the code in this repository. It does not cover RSI's or SRG SSR's names,
 logos or content, or the third-party packages the app is built with (see README).
