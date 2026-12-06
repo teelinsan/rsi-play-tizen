@@ -165,6 +165,8 @@ export function push(screen) {
   screen.onShow();
 }
 export function pop() {
+  const cur = stack[stack.length - 1];
+  if (cur && cur.onBack && cur.onBack()) return;
   if (stack.length <= 1) return exitApp();
   const s = stack.pop();
   s.onHide();

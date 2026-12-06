@@ -93,10 +93,11 @@ export const programGuide = day => cached('guide:' + day, 3e5, async () => {
 });
 
 // ---------- images ----------
-// RSI's own images take a width suffix; other SRG images go through SRG's image service.
+// SRG's image service (the one rsi.ch/play uses): resized on a CDN, WebP, and much faster than
+// RSI's own resizer. Widths are snapped to the ones the web app asks for, so they are cached.
+const WIDTHS = [240, 320, 480, 960, 1920];
 export function image(url, width = 480) {
   if (!url) return '';
-  if (url.includes('/rsi-api/resize/')) return `${url}/scale/width/${width}`;
-  if (url.includes('il.srgssr.ch/image-service/')) return `https://il.srgssr.ch/images/?imageUrl=${encodeURIComponent(url)}&format=jpg&width=${width}`;
-  return url;
+  const w = WIDTHS.find(x => x >= width) || 1920;
+  return `https://il.srgssr.ch/images/?imageUrl=${encodeURIComponent(url)}&format=webp&width=${w}`;
 }

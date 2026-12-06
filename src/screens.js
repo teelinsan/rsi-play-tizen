@@ -7,17 +7,19 @@ import {
 } from './ui.js';
 
 // ---------- shared helpers ----------
-// A row whose content arrives later; removed if empty or failed.
-function asyncRow(screen, title, opts, load, fill) {
+// A row whose content arrives later; removed if empty or failed. `alive` says whether the
+// page that asked for it is still the one on screen.
+function asyncRow(screen, title, opts, load, fill, alive = () => true) {
   const row = screen.addRow(title, opts);
   row.el.classList.add('loading');
   load().then(data => {
+    if (!alive()) return;
     row.el.classList.remove('loading');
     if (!fill(row, data) || !row.items.length) return screen.removeRow(row);
     if (screen.rows[screen.r] === row || !screen.current()) screen.refocus();
   }).catch(err => {
     console.warn(title, err);
-    screen.removeRow(row);
+    if (alive()) screen.removeRow(row);
   });
   return row;
 }
@@ -32,14 +34,14 @@ function gridRows(screen, list, makeTile, onSelect, cols, firstTitle) {
   }
 }
 
-function status(screen, text) {
+function status(screen, text, parent = screen.content) {
   const p = $('p', 'status', text);
-  screen.content.appendChild(p);
+  parent.appendChild(p);
   return p;
 }
 
 // Rows from an RSI Play page (home or category), in the editors' order and layout.
-function renderSections(screen, sections) {
+function renderSections(screen, sections, alive) {
   let lastElementTitle = null;
   sections.forEach(section => {
     if (!api.isSupportedSection(section)) return;
@@ -54,7 +56,7 @@ function renderSections(screen, sections) {
       asyncRow(screen, null, { kind: 'hero' }, () => api.sectionItems(section, 8), (row, { items }) => {
         items.forEach(m => screen.addItem(row, bannerTile(m, label), () => openMedia(m)));
         return true;
-      });
+      }, alive);
       return;
     }
     if (!title) title = lastElementTitle;
@@ -72,54 +74,67 @@ function renderSections(screen, sections) {
         screen.addItem(row, more, () => push(sectionScreen(section, title)));
       }
       return true;
-    });
+    }, alive);
   });
 }
 
-// Top bar: search, guide, A–Z and RSI's categories. `active` marks the current category.
-function navRow(screen, active) {
-  const row = screen.addRow(null, { kind: 'nav' });
-  screen.addItem(row, pill('🔍  Cerca'), () => push(searchScreen()));
-  screen.addItem(row, pill('Programma TV'), () => push(guideScreen()));
-  screen.addItem(row, pill('A–Z'), () => push(azScreen()));
-  api.topics().then(list => {
-    list.forEach(t => {
-      const p = screen.addItem(row, pill(t.title, t.urn === active ? 'active' : ''), () => {
-        if (t.urn === active) return;
-        // categories replace each other instead of piling up
-        if (active) stack.pop().el.remove();
-        push(topicScreen(t));
-      });
-      if (t.urn === active) row.c = row.items.indexOf(p);
-    });
-    if (screen.rows[screen.r] === row) screen.refocus();
-  }).catch(() => {});
-  return row;
-}
-
-// ---------- home ----------
+// ---------- home and categories ----------
+// One screen with the menu on top; the page below changes as the cursor moves along the menu.
 export function homeScreen() {
-  const s = new Screen({ cls: 'home' });
+  const s = new Screen({ cls: 'browse' });
   const header = $('header', 'brand');
-  header.appendChild($('span', 'brand-logo', 'RSI'));
-  header.appendChild($('span', 'brand-name', 'Play'));
+  const logo = header.appendChild(new Image());
+  logo.className = 'brand-icon';
+  logo.src = 'icon.png';
   s.content.appendChild(header);
-  const nav = navRow(s, null);
 
-  // "Continua a guardare", kept on the TV
+  const nav = s.addRow(null, { kind: 'nav' });
+  const body = s.content.appendChild($('div', 'page-body'));
+  s.addItem(nav, pill('🔍  Cerca'), () => push(searchScreen()));
+  s.addItem(nav, pill('Programma TV'), () => push(guideScreen()));
+  s.addItem(nav, pill('A–Z', 'nav-last-action'), () => push(azScreen()));
+
+  let page = null;        // 'home' or a topic URN
+  let gen = 0;            // bumped on every page change; late answers for old pages are dropped
+  let switchTimer = 0;
+  const pills = new Map();
+
+  const addPagePill = (key, label, topic) => {
+    const p = s.addItem(nav, pill(label), () => {
+      // OK on a menu entry: show it now and go down into it
+      clearTimeout(switchTimer);
+      showPage(key, topic);
+      if (s.rows.length > 1) s.move(1, 0);
+    });
+    p._page = key;
+    p._topic = topic;
+    pills.set(key, p);
+    return p;
+  };
+  addPagePill('home', 'Home');
+  api.topics().then(list => {
+    list.forEach(t => addPagePill(t.urn, t.title, t));
+    if (s.rows[s.r] === nav) s.refocus();
+  }).catch(() => {});
+
+  // moving the cursor along the menu changes the page after a short pause
+  s.onFocus = (el, row) => {
+    clearTimeout(switchTimer);
+    if (row !== nav || !el._page || el._page === page) return;
+    switchTimer = setTimeout(() => { if (s.current() === el) showPage(el._page, el._topic); }, 350);
+  };
+
+  // home extras: "Continua a guardare" (kept on the TV) and live channels
   let continueRow = null;
+  let liveTiles = [];
+  let liveTimer = 0;
   const renderContinue = () => {
-    const list = progress.list();
     if (continueRow) { s.removeRow(continueRow); continueRow = null; }
+    const list = progress.list();
     if (!list.length) return;
-    const after = s.rows[s.rows.indexOf(nav) + 1];
-    continueRow = s.addRow('Continua a guardare', { before: after });
+    continueRow = s.addRow('Continua a guardare', { before: s.rows[1] });
     list.forEach(m => s.addItem(continueRow, mediaTile(m), () => openPlayer(m)));
   };
-  renderContinue();
-
-  // live channels with what's on now
-  const liveTiles = [];
   const refreshLive = () => {
     if (!liveTiles.length) return;
     api.programGuide(api.dayString(new Date())).then(g => {
@@ -130,47 +145,79 @@ export function homeScreen() {
       });
     }).catch(() => {});
   };
-  asyncRow(s, 'In diretta', {}, api.livestreams, (row, list) => {
-    list.forEach(m => {
-      const el = s.addItem(row, liveTile(m), () => openPlayer(m));
-      liveTiles.push({ el, id: api.channelIdOf(m.urn) });
-    });
-    s.addItem(row, moreTile('Programma TV'), () => push(guideScreen()));
-    refreshLive();
-    return true;
-  });
-  let timer = 0;
 
-  api.landingPage().then(page => renderSections(s, page.sectionList || []))
-    .catch(() => status(s, 'Impossibile caricare la pagina. Controlla la connessione.'));
+  function showPage(key, topic) {
+    if (key === page) return;
+    page = key;
+    const my = ++gen;
+    const alive = () => gen === my && page === key;
+    pills.forEach((p, k) => p.classList.toggle('active', k === key));
+    clearInterval(liveTimer);
+    liveTiles = [];
+    continueRow = null;
+    s.rows.slice(1).forEach(r => r.el.remove());
+    s.rows.length = 1;
+    body.textContent = '';
+    s.el.classList.toggle('on-topic', key !== 'home');
+
+    if (key === 'home') {
+      renderContinue();
+      asyncRow(s, 'In diretta', {}, api.livestreams, (row, list) => {
+        list.forEach(m => {
+          const el = s.addItem(row, liveTile(m), () => openPlayer(m));
+          liveTiles.push({ el, id: api.channelIdOf(m.urn) });
+        });
+        s.addItem(row, moreTile('Programma TV'), () => push(guideScreen()));
+        refreshLive();
+        return true;
+      }, alive);
+      liveTimer = setInterval(refreshLive, 60000);
+      api.landingPage().then(p => { if (alive()) renderSections(s, p.sectionList || [], alive); })
+        .catch(() => { if (alive()) status(s, 'Impossibile caricare la pagina. Controlla la connessione.', body); });
+    } else {
+      const head = body.appendChild($('header', 'topic-head'));
+      head.appendChild($('h2', 'topic-title', topic ? topic.title : ''));
+      const st = status(s, 'Caricamento…', body);
+      api.topicPage(key).then(p => {
+        if (!alive()) return;
+        st.remove();
+        renderSections(s, p.sectionList || [], alive);
+      }).catch(() => { if (alive()) st.textContent = 'Impossibile caricare la categoria.'; });
+    }
+  }
+
+  showPage('home');
+  s.r = 0;
+  nav.c = 3;   // start on "Home"
+
+  // Back: from the page to the menu, then to Home, then out of the app
+  s.onBack = () => {
+    const current = pills.get(page);
+    if (s.r !== 0) { s.focus(0, nav.items.indexOf(current)); return true; }
+    if (page !== 'home') {
+      showPage('home');
+      s.focus(0, nav.items.indexOf(pills.get('home')));
+      return true;
+    }
+    return false;
+  };
 
   s.onShow = () => {
-    const focused = s.current();
-    const onContinue = continueRow && s.rows[s.r] === continueRow;
-    renderContinue();
-    if (onContinue || !focused || !focused.isConnected) s.focus(s.rows.indexOf(nav) + (continueRow ? 1 : 0), 0);
-    else s.refocus();
-    refreshLive();
-    clearInterval(timer);
-    timer = setInterval(refreshLive, 60000);
+    if (page === 'home') {
+      // the continue row may appear, change or vanish; keep the cursor on the same tile
+      const focused = s.current();
+      const onContinue = continueRow && s.rows[s.r] === continueRow;
+      renderContinue();
+      const r = s.rows.findIndex(rw => rw.items.includes(focused));
+      if (onContinue) s.focus(continueRow ? s.rows.indexOf(continueRow) : 1, 0);
+      else if (r >= 0) s.focus(r, s.rows[r].items.indexOf(focused));
+      else s.refocus();
+      refreshLive();
+      clearInterval(liveTimer);
+      liveTimer = setInterval(refreshLive, 60000);
+    } else s.refocus();
   };
-  s.onHide = () => clearInterval(timer);
-  return s;
-}
-
-// ---------- category page ----------
-export function topicScreen(topic) {
-  const s = new Screen({ cls: 'topic' });
-  s.content.appendChild($('h1', 'page-title', 'Programmi'));
-  navRow(s, topic.urn);
-  const head = $('header', 'topic-head');
-  head.appendChild($('h2', 'topic-title', topic.title));
-  s.content.appendChild(head);
-  const st = status(s, 'Caricamento…');
-  api.topicPage(topic.urn).then(page => {
-    st.remove();
-    renderSections(s, page.sectionList || []);
-  }).catch(() => { st.textContent = 'Impossibile caricare la categoria.'; });
+  s.onHide = () => { clearInterval(liveTimer); clearTimeout(switchTimer); };
   return s;
 }
 

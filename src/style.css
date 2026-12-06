@@ -196,3 +196,11 @@ html, body {
 
 #ov-flash { position: absolute; top: 56px; right: var(--pad); z-index: 13; pointer-events: none; font-size: 26px; font-weight: 600; background: rgba(0,0,0,.78); padding: 12px 24px; border-radius: 10px; opacity: 0; transition: opacity 200ms; }
 #ov-flash.visible { opacity: 1; }
+
+/* ---------- menu screen ---------- */
+.brand { padding-bottom: 18px; }
+.brand-icon { width: 76px; height: 76px; border-radius: 6px; display: block; }
+.row-nav .pill.nav-last-action { margin-right: 26px; position: relative; }
+.row-nav .pill.nav-last-action::after { content: ""; position: absolute; right: -20px; top: 12px; bottom: 12px; width: 2px; background: #555; }
+.browse .row-nav { margin-bottom: 26px; }
+.browse.on-topic .topic-head { margin-top: 0; }
