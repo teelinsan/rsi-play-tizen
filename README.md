@@ -44,17 +44,62 @@ Some content is only available in Switzerland.
 
 The search field is a real text field, so OK opens Samsung's keyboard, including its voice typing.
 
-## Build and install
+## Installation
+
+The app isn't in Samsung's app store. You install it on your own TV from a computer, using the TV's Developer Mode. Tested on a 2025 Samsung TV (Tizen 10). It should also work on other Tizen TVs with Chrome 94 or newer, roughly 2022 and later.
+
+You need:
+
+- a Samsung Tizen TV and a computer (macOS, Windows or Linux) on the **same network**;
+- [Node.js](https://nodejs.org) 18 or newer, to build the app;
+- [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) (open source), to sign the app and send it to the TV. Use either its desktop app or its command-line tool, `apps2samsung-cli`, from the [releases page](https://github.com/Apps2Samsung/Apps2Samsung/releases);
+- a free Samsung account. Samsung requires apps to be signed for your TV, and Apps2Samsung asks you to sign in once to create that certificate.
+
+### 1. Turn on Developer Mode on the TV
+
+1. Find your computer's IP address on the local network (for example `192.168.1.20`). On macOS it's under System Settings → Wi-Fi → Details; on Windows, run `ipconfig`.
+2. On the TV, open **Apps**.
+3. With the remote, enter **1 2 3 4 5**. On a remote without number keys, use the on-screen number pad. A Developer Mode window opens.
+4. Switch **Developer mode** to **On**, enter your computer's IP as **Host PC IP**, and confirm.
+5. Restart the TV: hold the power button until it switches off and on again, or unplug it for a few seconds.
+
+If your computer's IP changes later, update the Host PC IP the same way. Otherwise installing fails with an "IP mismatch" error.
+
+### 2. Build the app
 
 ```bash
+git clone https://github.com/teelinsan/rsi-tv.git
+cd rsi-tv
 npm install
 npm run wgt
+```
+
+This creates `RSI-Play.wgt`, the app package.
+
+### 3. Install it on the TV
+
+Find the TV's IP (TV: Settings → General → Network → Network Status → IP Settings, or run `apps2samsung-cli scan`). Then run:
+
+```bash
 apps2samsung-cli install RSI-Play.wgt --tv <TV IP> --launch
 ```
 
-`npm run serve` serves `app/` on port 8765 for trying the interface in a browser (live channels need the TV's DRM and won't play in a normal desktop browser). `tools/get_icon.sh` downloads the official Play RSI icon from rsi.ch into `app/icon-playrsi.png`.
+With the desktop app, choose the local file `RSI-Play.wgt` and your TV instead.
 
-Developer Mode must be on with this computer's IP as Host PC IP (Apps → Settings → `12345`).
+The first time, a browser window asks you to sign in with your Samsung account to create the signing certificate. After that, installing takes a few seconds. The app then appears in the TV's Apps list as **RSI Play**.
+
+To **update**, pull the latest code and repeat steps 2 and 3: your "Continua a guardare" list and settings are kept. To **remove** it, uninstall it from the TV's Apps list, or run `apps2samsung-cli uninstall RsiTvApp01.RSIPlay --tv <TV IP>`.
+
+### Troubleshooting
+
+- **TV not found / connection refused:** check Developer Mode is on, the Host PC IP is this computer's current IP, and the TV was restarted after changing it. A VPN on the computer can get in the way.
+- **Some programmes don't play:** RSI restricts some content to Switzerland.
+
+## Development
+
+`npm run serve` serves `app/` on port 8765 for trying the interface in a browser with the keyboard arrows, Enter and Escape. Live channels need the TV's DRM and won't play in a normal desktop browser.
+
+`tools/get_icon.sh` downloads the official Play RSI icon from rsi.ch into `app/icon-playrsi.png`.
 
 ## How it works
 
