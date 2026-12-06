@@ -9,21 +9,28 @@
 <body>
   <div id="app"></div>
   <div id="player-wrap">
-    <video id="rsi-player" class="video-js"></video>
+    <div id="video-slot"></div>
     <div id="player-overlay">
       <div id="ov-state"></div>
       <div id="ov-error"></div>
       <div class="ov-bottom">
+        <div id="ov-channel"></div>
         <div id="ov-title"></div>
         <div id="ov-sub"></div>
+        <div id="ov-desc"></div>
         <div class="ov-bar-line">
           <span id="ov-time"></span>
           <div class="ov-bar"><div id="ov-fill"></div></div>
           <span id="ov-dur"></span>
           <span id="ov-quality"></span>
         </div>
+        <div class="ov-foot">
+          <span id="ov-next"></span>
+          <span id="ov-hints"></span>
+        </div>
       </div>
     </div>
+    <div id="ov-guide"><div id="ov-guide-track"></div></div>
     <div id="ov-flash"></div>
   </div>
   <script src="dist/app.js"></script>

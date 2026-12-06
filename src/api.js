@@ -1,7 +1,7 @@
 // SRG SSR Integration Layer: the public content API behind rsi.ch/play and the Play RSI apps.
-// Endpoints as used by SRG's own open-source code (pillarbox-web-demo, srgdataprovider-apple).
+// Endpoints as used by SRG's own open-source code (srgdataprovider-apple, pillarbox-web).
 const IL = 'https://il.srgssr.ch/integrationlayer/2.0';
-const VECTOR = 'srgplay';
+const VECTOR = 'portalplay';
 
 async function get(path, params = {}) {
   const url = new URL(IL + path);
@@ -11,21 +11,41 @@ async function get(path, params = {}) {
   return res.json();
 }
 
-export const TOPICS = [
-  { urn: 'urn:rsi:topic:tv:7', title: 'Info' },
-  { urn: 'urn:rsi:topic:tv:8', title: 'Sport' },
-  { urn: 'urn:rsi:topic:tv:6000', title: 'Film' },
-  { urn: 'urn:rsi:topic:tv:600', title: 'Serie TV' },
-  { urn: 'urn:rsi:topic:tv:40', title: 'Documentari' },
-  { urn: 'urn:rsi:topic:tv:11', title: 'Kids' }
-];
+// small in-memory cache for data that changes slowly
+const cache = new Map();
+function cached(key, ms, load) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < ms) return hit.p;
+  const p = load().catch(e => { cache.delete(key); throw e; });
+  cache.set(key, { t: Date.now(), p });
+  return p;
+}
 
-export const livestreams = () => get('/rsi/mediaList/video/livestreams').then(d => d.mediaList || []);
-export const trending = (n = 24) => get('/rsi/mediaList/video/trending', { pageSize: n }).then(d => d.mediaList || []);
-export const latestEpisodes = (n = 24) => get('/rsi/mediaList/video/latestEpisodes', { pageSize: n }).then(d => d.mediaList || []);
-export const latestByTopic = (urn, n = 24) => get(`/mediaList/latest/byTopicUrn/${urn}`, { pageSize: n }).then(d => d.mediaList || []);
-export const popularShows = (n = 24) => get('/rsi/showList/tv/mostClicked', { pageSize: n }).then(d => d.showList || []);
-export const allShows = () => get('/rsi/showList/tv/alphabetical', { pageSize: 'unlimited', onlyActiveShows: true }).then(d => d.showList || []);
+// ---------- pages, as laid out by RSI's editors on rsi.ch/play ----------
+export const topics = () => cached('topics', 36e5, () =>
+  get('/rsi/topicList/tv').then(d => d.topicList || []));
+
+export const landingPage = () => cached('landing', 3e5, () =>
+  get('/rsi/page/landingPage/byProduct/PLAY_VIDEO', { isPublished: true }));
+
+export const topicPage = urn => cached('topic:' + urn, 3e5, () =>
+  get(`/rsi/page/byTopicUrn/${urn}`, { isPublished: true }));
+
+// Sections a TV app can show; personal ones (favourites, watch later…) need an RSI account.
+const SECTION_PATH = { MediaSection: 'mediaSection', MediaSectionWithShow: 'mediaSectionWithShow', ShowSection: 'showSection' };
+export const isSupportedSection = s => !!SECTION_PATH[s.sectionType];
+
+export async function sectionItems(section, pageSize = 30) {
+  const d = await get(`/rsi/section/${SECTION_PATH[section.sectionType]}/${section.id}`, { isPublished: true, pageSize });
+  if (d.showList) return { kind: 'show', items: d.showList };
+  return { kind: 'media', items: d.mediaList || [] };
+}
+
+// ---------- lists ----------
+export const livestreams = () => cached('live', 36e5, () =>
+  get('/rsi/mediaList/video/livestreams').then(d => d.mediaList || []));
+export const allShows = () => cached('az', 36e5, () =>
+  get('/rsi/showList/tv/alphabetical', { pageSize: 'unlimited', onlyActiveShows: true }).then(d => d.showList || []));
 
 export async function showEpisodes(showUrn, n = 60) {
   const d = await get(`/episodeComposition/latestByShow/byUrn/${showUrn}`, { pageSize: n });
@@ -40,8 +60,43 @@ export async function search(q) {
   return { media, shows };
 }
 
-// RSI's resize service takes a width suffix; other image hosts are used as they are.
+// ---------- live TV ----------
+// "urn:rsi:video:livestream_La1" -> "la1"
+export function channelIdOf(urn) {
+  const m = /livestream_([a-z0-9]+)/i.exec(urn || '');
+  return m ? m[1].toLowerCase() : null;
+}
+
+export const nowAndNext = channelId => cached('nn:' + channelId, 6e4, () =>
+  get(`/rsi/channel/${channelId}/tv/nowAndNext`));
+
+export function dayString(date) {
+  const z = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${z(date.getMonth() + 1)}-${z(date.getDate())}`;
+}
+
+// { la1: [programmes…], la2: [...] } for one day; each programme gets numeric start/end.
+export const programGuide = day => cached('guide:' + day, 3e5, async () => {
+  const d = await get(`/rsi/programGuide/tv/byDate/${day}`);
+  const out = {};
+  (d.programGuide || []).forEach(c => {
+    const programmes = (c.programList || []).map(p => ({ ...p, start: Date.parse(p.startTime), end: Date.parse(p.endTime) }));
+    // the data sometimes has gaps (e.g. a match listed shorter than it ran): like rsi.ch,
+    // let each programme last until the next one starts
+    programmes.forEach((p, i) => {
+      const next = programmes[i + 1];
+      if (next && next.start > p.end) p.end = next.start;
+    });
+    out[c.channel.id] = { channel: c.channel, programmes };
+  });
+  return out;
+});
+
+// ---------- images ----------
+// RSI's own images take a width suffix; other SRG images go through SRG's image service.
 export function image(url, width = 480) {
   if (!url) return '';
-  return url.includes('/rsi-api/resize/') ? `${url}/scale/width/${width}` : url;
+  if (url.includes('/rsi-api/resize/')) return `${url}/scale/width/${width}`;
+  if (url.includes('il.srgssr.ch/image-service/')) return `https://il.srgssr.ch/images/?imageUrl=${encodeURIComponent(url)}&format=jpg&width=${width}`;
+  return url;
 }
